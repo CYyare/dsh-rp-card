@@ -104,14 +104,18 @@ assert.match(overlapText, /CUE007/);
 fs.writeFileSync(skeletonPath, JSON.stringify(stage, null, 2), 'utf8');
 const okText = run(`deliver --part writing --file "${skeletonPath}"`);
 assert.match(okText, /已交付并停止/);
+assert.match(okText, /你可以自行导入并保存，也可以在明确要求后由助手按《平台导入与保存》协助导入、保存并刷新核对/);
+assert.match(okText, /实际试玩和是否 PASS 仍由你确认/);
 const state2 = JSON.parse(fs.readFileSync(path.join(out, '.card-build', 'state.json'), 'utf8'));
 assert.equal(state2.parts.writing.status, 'awaiting_user_validation');
 assert.ok(fs.existsSync(path.join(out, '01-writing.md')));
 assert.ok(fs.existsSync(path.join(out, 'part-1-writing.json')));
 
-// 4b. 交付后可单独导出该部分的平台格式（供该部分人工平台验证）
+// 4b. 交付后可单独导出该部分的平台格式（供该部分平台实测验证；导入/保存可代办，PASS 仍需用户确认）
 const exp = JSON.parse(run(`export --part writing --format v2 --out "${out}"`));
 assert.equal(exp.format, 'v2');
+assert.match(exp.note, /导入与保存可自行操作，也可在用户明确要求时由助手按《平台导入与保存》协助/);
+assert.match(exp.note, /实际效果与 PASS 仍由用户实测确认/);
 assert.ok(fs.existsSync(path.join(out, exp.file)));
 const exported = JSON.parse(fs.readFileSync(path.join(out, exp.file), 'utf8'));
 assert.deepEqual(Object.keys(exported).sort(), [...V2_KEY_ORDER].sort(), '导出件键集合应与平台样例一致');

@@ -23,6 +23,7 @@ import { resolveVisionDelegate } from './lib/vision.js';
 import { triggerCheckAction } from './lib/trigger-check.js';
 import { startViewer } from './lib/viewer-server.js';
 import { startLocalTest } from './lib/local-test.js';
+import { platformAction, PLATFORM_ACTIONS } from './lib/platform-site.js';
 
 // 视觉检查委托目标：环境变量 > profile 的 subagent 允许列表首个 DeepSeek 项 > 兜底。
 const VISION = resolveVisionDelegate();
@@ -38,13 +39,16 @@ const DOC = {
   mod: path.join(DOCS_DIR, '6-MOD写作规范.txt'),
   hosting: path.join(DOCS_DIR, '7-外链托管.txt'),
   modeling: path.join(DOCS_DIR, '8-本地建模与开源检索.txt'),
+  platform: path.join(DOCS_DIR, '9-平台导入与保存.txt'),
+  gallery: path.join(DOCS_DIR, '10-创作图库图像上传.txt'),
 };
 
+const AFTER_DELIVERY = '交付后停止：由用户实测后明确确认 PASS（导入/保存可自行操作，也可在用户明确要求时由助手按《平台导入与保存》协助并刷新核对；助手不能代替用户试玩判定或确认 PASS）。';
 const SPEC = {
-  writing: `依据 ${DOC.writing}：生成写卡正文、前置词、后置词（首行「玩家输入已结束。」，其后文风约束）、世界书、开场协议；输出格式在主提示词内声明，AI 输出以【时间地点】为固定首段；交付后停止等待人工平台验证。`,
-  profile: `依据 ${DOC.profile}：生成完整单文件 HTML；交付后停止等待人工平台验证。`,
-  chat: `依据 ${DOC.chat}：生成 built_in_css 与 rgx_rep；交付后停止等待人工平台验证。`,
-  variables: `依据 ${DOC.variables}：生成 Schema、变量 Prompt 与模板；交付后停止等待人工平台验证。`,
+  writing: `依据 ${DOC.writing}：生成写卡正文、前置词、后置词（首行「玩家输入已结束。」，其后文风约束）、世界书、开场协议；输出格式在主提示词内声明，AI 输出以【时间地点】为固定首段；${AFTER_DELIVERY}`,
+  profile: `依据 ${DOC.profile}：生成完整单文件 HTML；${AFTER_DELIVERY}`,
+  chat: `依据 ${DOC.chat}：生成 built_in_css 与 rgx_rep；${AFTER_DELIVERY}`,
+  variables: `依据 ${DOC.variables}：生成 Schema、变量 Prompt 与模板；${AFTER_DELIVERY}`,
 };
 
 const SOURCE_FILE = {
@@ -753,7 +757,7 @@ function deliver(args) {
     lines.push('回复「是」或「否」。选「是」后，第一部分原稿将转为待修订状态，并与第三部分合并设计；选「否」则可按当前版本验证第一部分。');
     lines.push('记录选择后再回复「第一部分（写卡正文）PASS」；未作选择前 PASS 会被阻止。');
   } else {
-    lines.push('当前部分已交付并停止，进入待验证状态。请导入本部分文件到平台测试；只有明确回复该部分 PASS 才能进入下一步。');
+    lines.push('当前部分已交付并停止，进入待验证状态。下一步把本部分文件导入平台实测：你可以自行导入并保存，也可以在明确要求后由助手按《平台导入与保存》协助导入、保存并刷新核对；实际试玩和是否 PASS 仍由你确认，只有你明确回复该部分 PASS 才能进入下一步。');
   }
   if (part === 'profile') {
     const st = keyStatus();
@@ -786,7 +790,7 @@ function deliver(args) {
   if (part === 'profile') {
     const pending = pendingAssetUploads(out);
     if (pending.length) {
-      lines.push(`图像资源待回填：${pending.length} 项仍在使用供应商临时 URL。请按下面清单上传，不要漏图。`);
+      lines.push(`图像资源待回填：${pending.length} 项仍在使用供应商临时 URL。请按下面清单逐张上传（可自行上传；也可明确要求助手按《创作图库图像上传》代办上传并复制 URL），不要漏图。`);
       lines.push('');
       lines.push('| 图片名 | 本地文件 | 在 HTML 里的位置/作用 |');
       lines.push('| --- | --- | --- |');
@@ -796,7 +800,7 @@ function deliver(args) {
         lines.push(`| ${a.name} | ${local} | ${role} |`);
       }
       lines.push('');
-      lines.push('上传后，把平台返回的 URL 填到对应图片名后面，整段发回给 agent：');
+      lines.push('取得平台长期 URL 后，把 URL 填到对应图片名后面，整段发回给 agent（若由助手代办上传，由助手直接回填）：');
       lines.push('```text');
       for (const a of pending) lines.push(`${a.name}: `);
       lines.push('```');
@@ -805,7 +809,7 @@ function deliver(args) {
       lines.push('```text');
       for (const a of pending) lines.push(a.name);
       lines.push('```');
-      lines.push('把 URL 清单交回后，agent 会逐个调用 `image_asset set_url` 回填，再 `embed` 重新生成 HTML；否则导入平台后图片会失效。');
+      lines.push('拿到 URL 后，agent 会逐个调用 `image_asset set_url` 回填，再 `embed` 重新生成 HTML；否则导入平台后图片会失效。');
     }
   }
 
@@ -883,7 +887,7 @@ function passText(out, part, feedback) {
   const playableReady = PLAYABLE_PARTS.every((p) => state.parts[p].status === 'pass');
   if (playableReady) {
     lines.push(
-      '前三部分（写卡正文 / 初始化档案页 / 聊天页）都已通过，这就是可玩版本。请先在平台实际玩几轮，再选择：',
+      '前三部分（写卡正文 / 初始化档案页 / 聊天页）都已通过，这就是可玩版本。成品若尚未导入保存，可在用户明确要求时由助手按《平台导入与保存》协助；随后请用户先在平台实际玩几轮，再选择：',
       '1. 完整组装 —— 生成可玩版本 card.json；',
       '2. RP 卡全面评估 —— 先组装再打分；',
       '3. 进入拓展功能（第四部分 变量面板）。',
@@ -1046,7 +1050,7 @@ function action(args) {  const out = outDir(args);
         res.playable
           ? '- 之后要做拓展功能，就交付第四部分，再执行一次 assemble。'
           : '- 变量面板的浮动入口与按钮外观属于第三部分 built_in_css；要改就回第三部分改 CSS 并重新验证，不要写进面板模板。',
-        '- 背景图插件不产出：请在平台导入后再设置电脑端与手机端背景图。',
+        '- 背景图插件不产出：请在平台导入并保存后，再在作品设置里填写电脑端与手机端背景图。',
       ].join('\n');
     }
     case 'export': return JSON.stringify(exportPart(args), null, 2);
@@ -1056,7 +1060,8 @@ function action(args) {  const out = outDir(args);
 }
 
 /**
- * 导出单个部分为平台格式文件，供该部分的人工平台验证使用。
+ * 导出单个部分为平台格式文件，供该部分在平台上的实测验证使用。
+ * 导入与保存可由用户自行操作，也可在用户明确要求时由助手按《平台导入与保存》协助；PASS 仍由用户实测确认。
  * 只有已交付（待验证或已 PASS）的部分才允许导出，避免拿草稿去导入。
  */
 function exportPart(args) {
@@ -1087,7 +1092,7 @@ function exportPart(args) {
     format,
     file: fileName,
     bytes: fs.statSync(path.join(out, fileName)).size,
-    note: '只有本部分字段有内容，其他部分是合法空占位；导入平台会覆盖同名卡，请用测试副本或只录入本部分字段。',
+    note: '只有本部分字段有内容，其他部分是合法空占位；导入平台会覆盖同名卡，请用测试副本或只录入本部分字段。导入与保存可自行操作，也可在用户明确要求时由助手按《平台导入与保存》协助；实际效果与 PASS 仍由用户实测确认。',
   };
 }
 
@@ -1274,7 +1279,7 @@ export function apply(ctx) {
   bindService(ctx, 'tools', (c, tools) => {
     c.effect(() => tools.register({
       name: 'card_build',
-      description: '当用户用自然语言提出任何 RP 卡创作需求时，立即用本工具开始按其四阶段流程执行：start（out 省略＝当前工作区，request 放用户原话）→ 每部分写阶段 JSON 并 deliver → 停下等用户明确 PASS → 四部分全 PASS 后 assemble。PASS 只能由用户明确确认后调用。人工修改或平台回传后，用 reconcile 看变化摘要（不全文重读），确认后用 baseline 建立新基线；restore 回退到旧基线。',
+      description: '当用户用自然语言提出任何 RP 卡创作需求时，立即用本工具开始按其四阶段流程执行：start（out 省略＝当前工作区，request 放用户原话）→ 每部分写阶段 JSON 并 deliver → 停下等用户明确 PASS → 四部分全 PASS 后 assemble。PASS 只能由用户明确确认后调用。导入与保存可在用户明确要求时按《平台导入与保存》协助，但不替代用户实测与 PASS。人工修改或平台回传后，用 reconcile 看变化摘要（不全文重读），确认后用 baseline 建立新基线；restore 回退到旧基线。',
       parameters: {
         type: 'object',
         properties: {
@@ -1496,7 +1501,7 @@ export function apply(ctx) {
   bindService(ctx, 'tools', (c, tools) => {
     c.effect(() => tools.register({
       name: 'image_asset',
-      description: 'RP 卡前端图像资源：先 setup 配置图像能力（缺密钥时会被强制要求），再 plan 决策（位图走 Seedream，透明人物立绘与 SVG 走 Recraft），然后 record_search / approve_search / generate / fetch_svg / validate_svg / embed / set_url。调用 generate/fetch_svg 时填 name 与 placement，交付时会生成玩家可执行的本地路径/用途/上传清单；生成后必须提醒用户上传平台换长期 URL 再回填；SVG 直接内嵌 HTML。',
+      description: 'RP 卡前端图像资源：先 setup 配置图像能力（缺密钥时会被强制要求），再 plan 决策（位图走 Seedream，透明人物立绘与 SVG 走 Recraft），然后 record_search / approve_search / generate / fetch_svg / validate_svg / embed / set_url。调用 generate/fetch_svg 时填 name 与 placement，交付时会生成本地路径/用途/上传清单；位图生成后必须换成平台长期 URL：可提醒用户自行上传，也可在用户明确要求时按《创作图库图像上传》代办上传并复制 URL，再 set_url 回填；SVG 直接内嵌 HTML。',
       parameters: {
         type: 'object',
         properties: {
@@ -1725,6 +1730,40 @@ export function apply(ctx) {
     }));
   });
 
+  bindService(ctx, 'tools', (c, tools) => {
+    c.effect(() => tools.register({
+      name: 'card_platform',
+      description: '风月常用网址设置（只校验、归一、记住网址，不联网验证可达性，也不驱动浏览器）：首次做平台导入/保存前用 status 查看是否已确认；未确认时先问用户用默认 https://fengyue.ai 还是自己的常用网址，再用 set_url 记住；之后复用，不再重复询问。reset 回到未确认的默认值。',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: PLATFORM_ACTIONS, description: '动作：status 查看当前网址与确认状态；set_url 校验并记住用户的常用网址；reset 回到未确认的默认值' },
+          url: { type: 'string', description: 'set_url：用户确认的常用网址，可带路径，工具只保留 http/https 根地址' },
+        },
+        required: ['action'],
+      },
+      output: {
+        schema: {
+          type: 'object',
+          properties: { ok: { type: 'boolean' }, action: { type: 'string' }, output: { type: 'string' } },
+          required: ['ok', 'action', 'output'],
+        },
+        render: (_args, value) => [
+          { type: 'text', text: value && typeof value.output === 'string' ? value.output : JSON.stringify(value, null, 2) },
+        ],
+      },
+      execute: async (args) => {
+        const act = args && args.action ? String(args.action) : 'status';
+        try {
+          const result = platformAction({ ...(args || {}) });
+          return { ok: true, action: act, output: JSON.stringify(result, null, 2) };
+        } catch (e) {
+          return { ok: false, action: act, output: `错误：${e && e.message ? e.message : String(e)}` };
+        }
+      },
+    }));
+  });
+
   bindService(ctx, 'systemPrompt', (c, prompts) => {    c.effect(() => prompts.section({
       name: 'rp-card-workflow',
       order: 900,
@@ -1768,6 +1807,8 @@ export function apply(ctx) {
         `- MOD 写作（用户提到才读）：${DOC.mod}`,
         `- 外链托管（用户要做 3D／大动画／超大 HTML，或提到上传超时、外链、静态托管、图床、Netlify、跨域时读）：${DOC.hosting}`,
         `- 3D 资产（用户需要 3D 模型／3D 道具，或说建模、找开源模型时读）：${DOC.modeling}`,
+        `- 平台导入与保存（用户要求把成品导入风月、更新高级创作作品或保存到服务器时读）：${DOC.platform}`,
+        `- 创作图库图像上传（位图需要换成平台长期 URL，或用户要求把本地图片上传风月创作图库时读）：${DOC.gallery}`,
         `- 补充材料（按需）：${path.join(DOCS_DIR, 'supplements')}`,
         '写每一部分前，先读对应文件（可只读相关章节）；规范不在用户工作区，路径就是上面这些，不要按文件名去工作区里找。',
         '判定为成人向的卡：写第一部分前必须先读「成人向补充」。非成人向的卡不要读它。',
@@ -1808,11 +1849,29 @@ export function apply(ctx) {
         '- Sculta 只适合硬表面/规则几何/CAD 与道具，不适合人物/有机雕塑；玩家要人物/写实角色模型时先说明边界，改用其他工具、开源检索或 2D 方案。',
         '- 建模后用严格校验、渲染预览给玩家确认后再交付；导出 GLB/PNG/SVG 后按 7-外链托管或图像资源流程接入；交付说明文件、来源/工具与许可证、下一步。',
         '',
+        '## 平台导入与保存（用户要求把成品导入风月高级创作、更新已有作品并落盘时触发）',
+        `先读 ${DOC.platform}，再动手。只做用户要求的导入与保存，不自动点「发布」。导入不等于保存，保存不等于发布。`,
+        '- 常用网址只在首次确认：先调用 `card_platform`（action=status）。未确认时问用户一次用默认 `https://fengyue.ai` 还是自己的常用网址；用户本轮已明确给出就直接 `set_url`，不重复问，之后复用已确认的网址。不要抓取地址发布页收集或轮换网址，不从搜索结果猜官方站。',
+        '- 网址只接受 http/https，只保存根地址；工具只校验格式，能否打开与登录状态由你在用户已登录的 Chrome 里实测。打不开就如实说明并请用户确认或更换网址，不自动换域名；需要登录时交给用户自己操作，不索要密码或验证码。',
+        '- 用原生电脑操作：打开目标作品的高级创作配置页 →「更多」→「导入json文件」→ 选本地文件。导入只填编辑器，选完不要立刻点保存，等页面完成填充并稳定片刻再点「保存」；「更新日志」非必填，默认留空并点「确认」。',
+        '- 等到平台明确出现「成功」后再刷新页面，重新读取并核对本次文件内容（名称、各字段、世界书按本次文件真实分组与条数，不套用某张测试卡的分类名或数量）。刷新后仍保留才能说已保存成功。',
+        '- 保存失败（明确报错、合理等待后仍无成功、或刷新后内容没保留）时最多重试两次（初始一次加两次重试）；两次重试都失败必须停下并如实报告用户，不继续乱点、不发布、不擅自改文件。',
+        '- 保存成功并刷新验证后才能说已落盘；没点发布就明说没有发布，不承诺保存会立即影响线上版本。',
+        '',
+        '## 创作图库图像上传（位图需要换成平台长期 URL，或用户要求把本地图片上传风月创作图库时触发）',
+        `先读 ${DOC.gallery}。只在用户明确要求助手代办上传时操作浏览器；用户可自行上传，也可明确要求助手协助。只上传指定图片，不删除、不改名他人图库图片。`,
+        '- 入口：我的作品页（实测 `/zh/apps`）右上「导入配置」→「创作图库」→「上传图片」→ 原生文件框选本地图片。加载后出现「编辑」确认框：用户没要求时保持默认命名与默认分组，点「确认」；不是「取消」。',
+        '- 确认后必须等平台明确出现「上传成功 (N 张图片)」类提示，并核对图库容量增加、新图确实出现，才能说上传成功；未成功不得猜 URL，不提前操作也不虚报。',
+        '- 图片上的三个按钮只在真实鼠标悬浮时出现：左＝复制 URL（重叠方块）、中＝编辑（铅笔）、右＝删除（红色垃圾桶）。先 `cua.getCapabilities()` 确认 `systemInput:true`，激活 Chrome 后用 `useSystemInput:true` 移动真实系统指针到刚上传的图片；出现悬浮层后只点最左侧复制，绝不误点右侧删除。',
+        '- 窗口消息模拟鼠标（`hoverRoute:"window-message"`、`systemPointerMoved:false`）不会让按钮出现；键盘 Tab、盲点估算坐标都不能替代。`systemInput:false` 或报 `FOREGROUND_REQUIRED` 时先停下并请用户开启系统级鼠标输入或手动完成悬浮点击，激活确认后再继续，不把上传成功说成 URL 已复制。',
+        '- 点击左侧按钮后以平台提示「已复制图片URL地址」和剪贴板实际 `http(s)` 内容为准；实测复制到的是图片 CDN 域名（形如 `https://catai.wiki/<标识>/w=3000`），不要因为不是风月主域而拒绝，也不要按文件名猜或自行拼 URL。',
+        '- 拿到长期 URL 后调用 `image_asset`（action=set_url）回填对应资源，再 action=embed；上传成功、URL 可访问或刷新核对只说明图片已托管且地址有效，不等于平台内卡片渲染已验收。',
+        '',
         '## 启动规则',
         '- 作品目录＝当前会话工作区，调用 `card_build` 时省略 `out`。',
         '- 把用户原话原样放进 `request` 调用 `card_build`（action=start），不要改写、不要加参数清单。',
         '- 类型由你按主题自行判定：' + CARD_TYPES.join(' / ') + '。',
-        `- 目标平台固定为 ${DEFAULT_PLATFORM}，不要再询问；平台未验证项如实标注。`,
+        `- 目标平台固定为风月（默认 ${DEFAULT_PLATFORM}），不要再询问主题或平台；平台未验证项如实标注。网页入口用 \`card_platform\` 记住的用户常用网址，见「平台导入与保存」。`,
         '- 卡名由你在第一部分按主题命名，不必先问用户。',
         '',
         '## 资料库流程（同人 / 改编 / 参考材料）',
@@ -1851,7 +1910,7 @@ export function apply(ctx) {
         '- 大卡/二次测试先做全局评估，再逐个部分优化：先 `audit` 通读全卡，`plan` 后按字段组（ppt / ptx+post / wb / desc+CSS+正则 / 变量面板）逐组改写并 `apply`；每改一组先看 `compare.md`，确认没有引入新问题再改下一组，不要一次性全改。',
         '- 先读补充材料 `supplements/上传卡评估.md`，里面有审计编号、估算口径与改写边界。',
         `- 规范依据：评估前按问题涉及层读对应章节——世界书/触发/状态机 → ${DOC.writing} 模块四；档案页/展示 → ${DOC.profile}；聊天页 CSS/正则 → ${DOC.chat}；变量面板/商店索引/面板数据 → ${DOC.variables}；成人向 → ${path.join(DOCS_DIR, '5-成人向补充.txt')}；审卡清单 → ${path.join(DOCS_DIR, 'supplements', '审查清单.md')}；评估框架 → 工作区根 角色卡评估框架.md（若存在，打分由 card_evaluate 实现）。`,
-        '- 导出件是整卡覆盖：提醒用户先备份原卡，导入后实测几轮；平台随机键名组合里的设置键（标签/BGM/封面等）不一定能映射到 v2 标准键，导入后若显示不对，需要在平台里补设。',
+        '- 导出件是整卡覆盖：提醒用户先备份原卡；导入并保存后（可自行操作，也可在明确要求时由助手按「平台导入与保存」协助），由用户实际玩几轮。平台随机键名组合里的设置键（标签/BGM/封面等）不一定能映射到 v2 标准键，导入并保存后若显示不对，需要在平台里补设。',
         '',
         '## 完整卡修改（用户给完整卡，要求改/加功能）',
         '触发：用户提供了完整的卡（平台导出 JSON），要求修改某处表现或新增功能——不是评估。要先读 `supplements/完整卡修改.md`（含需求→章节对照表与验证附录），再动手。',
@@ -1924,9 +1983,9 @@ export function apply(ctx) {
         '- 透明立绘：`fetch_svg` + `asset_type=character_image` + `transparent=true`（Recraft，强制 vector_illustration）。Seedream 声称支持透明背景但实测仍带背景，不要向它要透明；要厚涂写实就不要抠图，改 Seedream 生成带背景构图 + 容器遮罩呈现。',
         '- 图标 / 装饰：先向用户报告需求，用户提供或确认现成 SVG 就直接用；用户表示没有，才 `fetch_svg`。',
         '- 写图像 prompt 必须交给 `image-prompt-designer` 子智能体：说明用途、主体、构图、风格、配色、背景与透明要求。角色立绘要写明透明背景、全身、四周留安全边距。',
-        '- 生成后：本地文件只用于视觉检查；**必须提醒用户把图上传到平台换长期 URL，并把该 URL 交给 agent 调 `set_url` 回填**，回填后再 `embed`。供应商 URL 是临时的，不得写进交付 HTML。',
+        '- 生成后：本地文件只用于视觉检查；供应商 URL 是临时的，不得写进交付 HTML。位图交付前必须换成平台长期 URL：可提醒用户自行上传到平台，也可在用户明确要求时由助手按「创作图库图像上传」代办上传并复制 URL；取得 URL 后由 agent 调 `image_asset set_url` 回填，再 `embed`。',
         '- 交付第二部分时，必须给玩家一张可执行的素材清单：每张图的图片名、本地绝对路径、在 HTML 中的位置/作用；再用代码块给出「可复制的图片名清单」和「图片名: 平台URL」的填写模板。不要只报资源 id。',
-        '- 第二部分交付时，若有资源仍停留在供应商临时 URL，回复里必须点名提醒（插件会在交付结果里列出待回填的 id），不能漏。',
+        '- 第二部分交付时，若有资源仍停留在供应商临时 URL，回复里必须点名提醒（插件会在交付结果里列出待回填的 id），不能漏；可同时说明用户能自行上传，或明确要求助手按「创作图库图像上传」代办。',
         '- SVG 校验通过后直接内嵌 HTML，不留外链、不转 PNG。',
         '- SVG 校验分两级：结构问题（脚本、事件属性、缺 viewBox）登记为 `rejected`，但文件照样保存；体积超过 300KB 只给 `warnings`，文件照常保存并登记为 `generated`。拿到 `warnings` 时必须把体积原话报给玩家、由玩家决定用不用，不要擅自丢弃、自行压缩或换方案。',
         '- 第一部分只记录资源计划，不生成任何资源。',
@@ -1947,6 +2006,7 @@ export function apply(ctx) {
         '- **半自动**（默认）：每部分开始前用一条消息批量问（≤5 项），交付后停下等 PASS；成人向格式选择、第三部分按钮问题并入该部分批次。',
         '- **手动**：不主动问、不主动推进，只执行用户当前指令。',
         '以上只决定「问与停」，不放宽工具权限、审批与校验；任何方式下进入下一部分都需要该部分的真实 PASS。',
+        '交付后的「停止」是等用户实测并明确回复 PASS：用户可自行导入并保存，也可在明确要求后由助手按「平台导入与保存」协助；助手刷新核对只能证明内容已保存到平台，不能替代用户试玩，也不能替用户回复或调用 PASS。',
         '1. writing：卡名、主提示词 `ppt`、前置词 `ptx`、后置词 `post_text`（首行「玩家输入已结束。」，其后文风约束）、开场白、世界书 `wb`（每条含正文与 key/match_type/key_region/value_region/depth/enable）。',
         '输出格式在主提示词 `ppt` 里声明：AI 输出的第一段固定为【时间地点】+「时间：」「地点：」，正文从其后开始；该标题与字段名不得改写，聊天页正则据此包裹正文容器。时间、地点取从历史对话确认的已确认事实，不再另设前置快照。',
         '首轮的地点取出生点（档案或开场确定的初始位置），时间不预先指定、由运行时 AI 首轮生成后保持连续；第一部分只写规则，不给具体时间。',
@@ -1969,7 +2029,7 @@ export function apply(ctx) {
         '正文容器的正则起点用第一部分已固定的首段【时间地点】：从该段到下一固定段落标题之间是完整正文块，可整体包进同一个容器；不要另造锚点，也不要改动第一部分已交付的标题与字段名。',
         '背景图：平台字段 `bg_image`（电脑）/ `bg_mobile`（手机）由作者填写 URL，插件不产出这两项资产，CSS 不得写死图片地址。',
         '气泡半适配不透明度滑块：内层容器一律 transparent；气泡本体底色只写 `:not([style])` / `[style=""]` 兜底，不得无条件 `background !important` 覆盖平台内联样式；气泡与正文不用 backdrop-filter 或整块遮罩；页面根容器与输入区渐隐层不得用不透明实色块压住背景图。验收标准是滑块为 0 时背景图在桌面与手机宽度下完整可见。',
-        '背景图插件不产出，组装时只透传：来源里已有填好的 URL 就保留，否则留空占位，并在组装报告里提示「导入后再设置」。',
+        '背景图插件不产出，组装时只透传：来源里已有填好的 URL 就保留，否则留空占位，并在组装报告里提示「导入并保存后再设置」。',
         '按钮统一走聊天页 §8.7 状态层：锚点只用 §2.3 已登记 ID（含 #ai-mod-button、#customized-*-button、#toggle-sub-buttons）或 `button[data-slot="pagination-link"]`；禁止用 `button.css-xxxxx` 这类 MUI 动态类。',
         '按钮状态用 CSS 变量统一（--btn-fg / --btn-fg-hover / --btn-opacity / --btn-opacity-active），只改 color、background-color、opacity、border-color、filter、transition；不改 display、尺寸与字号。不写 `outline: none`：焦点保留平台默认，确需自定义只用 :focus-visible 且必须可见。',
         '面板 / 页签 / 条目切换可用 radio + `:checked` 或 `details`（docs/3 §2.6 条件使用）：独立折叠用 `details`，同组互斥用 `details[name="同组名"]`；用 radio 时必须满足四条——name 同回合唯一、有可点的 label（`for` 或包裹）且不在隐藏祖先里、正则里不写 `checked`（默认态用 `:not(:has(input:checked))` 兜底）、控件与受控面板同级或同处一个 `:has()` 作用域。删结构必须同批删依赖它的 CSS，禁止留下 `:not(:has(…:checked))` 这类恒真条件。变量面板（docs/4）同样适用。',
@@ -1986,7 +2046,7 @@ export function apply(ctx) {
         '- 获取密钥的页面：Seedream 见火山方舟控制台，Recraft 见其 API 文档；设置卡里已带链接，不要自己编地址。',
         '',
         '## 第三部分 PASS 后的分叉（默认停在这里让用户选；用户指定全自动时直接 assemble）',
-        '前三部分一通过，这张卡**已经是可玩版本**，不要再自动往下做第四部分。除全自动外，先请用户到平台实际玩几轮，然后让用户从三项里选：',
+        '前三部分一通过，这张卡**已经是可玩版本**，不要再自动往下做第四部分。除全自动外，若成品尚未导入保存，可在用户明确要求时先按「平台导入与保存」协助，再请用户到平台实际玩几轮，然后让用户从三项里选：',
         '1. 完整组装 —— 调用 `assemble` 生成 card.json（可玩版本，不含变量面板），到此收工；',
         '2. RP 卡全面评估 —— 先 `assemble`，再按评估框架打分；',
         '3. 进入拓展功能（第四部分 变量面板）—— 只在用户明确选了这项时才开始做面板。',
@@ -2004,14 +2064,14 @@ export function apply(ctx) {
         '第三部分是例外：它通过后先说明“现在已是可玩版本”，让用户选组装/评估/第四部分；只有用户选了第四部分，才出面板方案。',
         '',
         '## 每部分交付后的收尾格式（固定，不得省略）',
-        '交付消息里先给文件与验证方式，然后：',
+        '交付消息里先给文件与验证方式（可自行导入并保存，也可在明确要求后由助手按「平台导入与保存」协助；实际试玩与 PASS 仍由用户确认），然后：',
         '1. 主动问一句「对下一部分有没有想法」，给玩家补充的入口——不要等玩家自己想起来提；',
         '2. 最后一行固定写「确认后回复「第 N 部分 PASS」」，后面不再接任何内容。',
         'PASS 措辞统一用部分名（第一部分：写卡正文 / 第二部分：初始化档案页 / 第三部分：聊天页 CSS 与正则 / 第四部分：变量面板），不要用「第 N 部分」数字，避免顺序调整时产生歧义。',
         '成人向卡第一部分交付后，先按「成人向卡的输出格式方案」一节让用户选择，再提示 PASS。',
         '第三部分是例外：它是最后一个必做部分，交付时不问第四部分的想法，只说明第四部分属可选拓展；等玩家 PASS 并明确选择「进入拓展功能」后，再问一句「对面板有什么想法或偏好」。',
         '玩家在过程中提出完善方案 → 直接按其方案执行；只给模糊想法 → 先给两三条不同方向的选择，再动手。',
-        'deliver 成功会自动产出两份：`part-N-*.v2.json`（只含本部分的导入件，用于单独验证这一部分）与 `card.json`（把当前已交付部分累计组装，每次交付覆盖更新）。平台导入是整卡覆盖：单测某部分导入 part 件，恢复整张卡导入 card.json。',
+        'deliver 成功会自动产出两份：`part-N-*.v2.json`（只含本部分的导入件，用于单独验证这一部分）与 `card.json`（把当前已交付部分累计组装，每次交付覆盖更新）。平台导入是整卡覆盖：单测某部分导入 part 件，恢复整张卡导入 card.json。文件可自行导入并保存，也可在明确要求后由助手按「平台导入与保存」协助；PASS 仍由用户实际试玩后明确确认。',
         '需要手动重出时用 `export --part X`（单部分）或 `merge`（累计）；`assemble` 在「前三部分 PASS」时即可生成可玩版本，四部分都 PASS 时生成完整版。导出前不得声称平台已验证。',
         '',
         '## 完工后可选评估（assemble 之后，可玩版本或完整版都行）',
@@ -2030,7 +2090,7 @@ export function apply(ctx) {
         '- AI 自测：AI 生成 N 轮玩家输入，标 AI 自测，按 N 轮跑；不逐轮问玩家。',
         '- 用户输入：从第一轮开始，每轮用 `ask_user_question` 给三条可选示例 + 一条自己写；收齐 N 轮后再跑；不要替用户选或写。示例要贴合卡里的角色、地点与当前场景。',
         '- 用户选“用户输入”后，没有样例时工具会拒绝 simulate，不要替他生成。',
-        '- 平台实测由玩家在平台执行，助手不操作，也不需要问样例来源；本地模拟与平台实测分开记录。',
+        '- 平台内的实际对话触发效果由玩家在平台试玩确认，助手不代替玩家判有效，也不需要问样例来源；助手可在用户明确要求时按「平台导入与保存」协助导入并保存，但本地模拟、保存核对与平台实际触发验证是不同的事，要分开记录。',
         '- WB214 出现时，玩家告知“平台实测有效”后才可 pass；本地 viewer 不能代替。',
         '- 本地检查需要页面时，启动 viewer 并把本地 URL 告诉玩家；页面标“本地检查（非平台实测）”。',
         '- 用户说优化触发词：先结构预检，再做语言模型全局语义检查，然后按上面的流程问测试方式与轮次；不要自动改词。',
@@ -2041,7 +2101,7 @@ export function apply(ctx) {
         '- 子智能体：页面只读，没有结束按钮；由 agent/subagent 驱动，页面读 `live.json`。',
         '- 本地 API：页面填 DeepSeek key（服务端保存）；聊天与结束按钮归页面。结束按钮停后台测试服务，不关浏览器标签。',
         '- API 模式结束前，可用 `local_test` 返回的等待脚本阻塞等待结束（`node "<等待脚本>" "<url>"`）；等待期间不消耗 DSH token。结束后读 transcript 评估，不要写固定间隔轮询脚本。',
-        '- 平台实测由玩家做，助手不操作、不问样例来源；本地测试页不是平台实测。',
+        '- 触发效果的平台实测由玩家实际游玩确认，助手不代替判 PASS、不问样例来源；本地测试页不是平台实测。助手可按「平台导入与保存」协助把卡导入并保存到平台，但这不等于触发已验证。',
         '',
         '## 文件编辑与编码',
         '- 禁止用 PowerShell `Get-Content -Raw` + `Set-Content -Encoding UTF8` 改写含中文的 UTF-8 文件：Windows PowerShell 会按 ANSI 解码 UTF-8，造成不可逆乱码。',
@@ -2052,6 +2112,7 @@ export function apply(ctx) {
         '- 用户上传自制卡（评估、优化、查逻辑或体量）时走 `card_review`，不要走 card_build 四部分流程；`apply` 前必须有用户对优化方案的明确同意。',
         '- 上传卡的报告只写体量指标与相对优化，不得声称平台已验证，也不得宣称消耗数字：平台按积分计费，我们无法估算积分；只能说「改这里会让体量变小」。体量换算是内部相对量，仅用于同一张卡的前后对比。',
         '- 普通“继续”、lint 通过、文件存在都不是 PASS；PASS 只在用户明确确认后调用。',
+        '- 平台导入与保存可由助手在用户明确要求时按「平台导入与保存」代办并刷新核对，但这只证明内容已保存到平台；实际试玩效果、视觉/正则/变量表现与 PASS 仍由用户确认，助手不能替用户判定或调用 pass。',
         '- `assemble` 的门槛是：前三部分（writing/profile/chat）当前版本全部 PASS，即可生成「可玩版本」；四部分都 PASS 时生成「完整版」，并入变量面板。第四部分未做不算失败，它属于可选拓展。',
         '- 不要在第三部分 PASS 后自动开始第四部分；必须让用户在「组装 / 评估 / 面板」三者中明确选择。',
         '- 变量面板的浮动入口与按钮外观归第三部分 `built_in_css`，改它们要回第三部分并重新验证。',

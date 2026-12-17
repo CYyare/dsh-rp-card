@@ -42,7 +42,13 @@ assert.match(captured, /AI 自测/, '本地模拟前要问 AI 自测或用户输
 assert.match(captured, /没有样例时工具会拒绝 simulate/, '用户输入模式必须要求真实样例');
 assert.match(captured, /测几轮/, '两种测试方式都要先问轮次');
 assert.match(captured, /三条可选示例/, '用户输入每轮要给三条示例');
-assert.match(captured, /平台实测由玩家在平台执行/, '平台实测不由助手操作');
+assert.match(captured, /平台内的实际对话触发效果由玩家在平台试玩确认，助手不代替玩家判有效/, '平台实际触发效果仍由玩家试玩确认，助手不代替判有效');
+assert.match(captured, /助手可按「平台导入与保存」协助把卡导入并保存到平台，但这不等于触发已验证/, '助手可协助导入保存，但保存不等于触发已验证');
+const triggerRulesRef = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'references', 'writing-spec-trigger-rules.json'), 'utf8'));
+const refWorkflow = triggerRulesRef.sections.worldbookTriggerRules.testWorkflow;
+assert.ok(!refWorkflow.includes('助手不操作'), '触发表参考规则不能笼统写助手不操作平台');
+assert.match(refWorkflow, /平台内的实际对话触发效果由玩家在平台试玩执行，助手不代替判定有效/);
+assert.match(refWorkflow, /协助把卡导入并保存，但这不等于触发已验证/);
 assert.match(captured, /诊断 0 条不等于全覆盖/, '报告要区分诊断与覆盖');
 const profileDoc = fs.readFileSync(path.resolve(import.meta.dirname, '..', 'docs', '2-档案页.txt'), 'utf8');
 assert.match(profileDoc, /4\.5 跨部分边界/);
